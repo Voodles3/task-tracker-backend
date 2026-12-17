@@ -1,7 +1,14 @@
 from logging import getLogger
 
 from app.db.task_repository import TaskRepository
-from app.models.task import Task, TaskCreate, TaskQueryParams, TasksResponse, TaskUpdate
+from app.models.task import (
+    Task,
+    TaskCreate,
+    TaskQueryParams,
+    TasksResponse,
+    TaskStats,
+    TaskUpdate,
+)
 from fastapi import APIRouter, Depends, HTTPException, status
 
 logger = getLogger(__name__)
@@ -26,6 +33,10 @@ def create_task_router(
             offset=res.offset,
             tasks=res.tasks,
         )
+
+    @router.get("/stats", response_model=TaskStats)
+    async def get_task_stats() -> TaskStats:
+        return task_repo.get_task_stats()
 
     @router.get("/{task_id}", response_model=Task)
     async def get_task(task_id: int) -> Task:

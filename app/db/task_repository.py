@@ -15,6 +15,7 @@ from app.models.task import (
     Task,
     TaskCreate,
     TaskQueryParams,
+    TaskStats,
     TaskUpdate,
     default_sort_order,
 )
@@ -242,3 +243,25 @@ class TaskRepository:
                 state.tasks = original_tasks
                 raise StorageError("Failed to save all tasks deletion") from e
             return True
+
+    def get_task_stats(self) -> TaskStats:
+        with self._context.lock:
+            tasks = self._context.state.tasks
+            now = datetime.now(UTC)
+
+            total = len(tasks)
+            completed = 0
+            overdue = 0
+
+            for task in tasks.values():
+                if task.completed:
+                    completed += 1
+                elif task.due_date is not None and task.due_date < now:
+                    overdue += 1
+
+            return TaskStats(
+                total=total,
+                completed=completed,
+                pending=total - completed,
+                overdue=overdue,
+            )

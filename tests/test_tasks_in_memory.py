@@ -1,6 +1,12 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from httpx import AsyncClient
-from tests.helpers import assert_task_shape, get_tasks_from_response
+from tests.helpers import (
+    assert_task_shape,
+    create_completed_task,
+    get_tasks_from_response,
+)
 
 
 async def _seed_query_param_tasks(client: AsyncClient) -> None:
@@ -636,3 +642,41 @@ async def test_delete_task_returns_not_found_for_missing_id(
     assert response.json() == {
         "detail": "Cannot delete task with id 999: task not found"
     }
+
+
+@pytest.mark.anyio
+async def test_get_task_stats_empty(client: AsyncClient) -> None:
+    response = await client.get("/api/v1/tasks/stats")
+
+    assert response.status_code == 200
+    assert response.json() == {"total": 0, "completed": 0, "pending": 0, "overdue": 0}
+
+
+@pytest.mark.anyio
+async def test_get_task_stats_mixed(client: AsyncClient) -> None:
+    now = datetime.now(UTC)
+    past = (now - timedelta(days=1)).isoformat()
+    future = (now + timedelta(days=1)).isoformat()
+    await client.post(
+        "/api/v1/tasks/",
+        json={"title": "Overdue task", "due_date": past},
+    )
+    await client.post(
+        "/api/v1/tasks/", json={"title": "Overdue task #2", "due_date": past}
+    )
+    await client.post(
+        "/api/v1/tasks/",
+        json={"title": "Pending task", "due_date": future},
+    )
+    await client.post(
+        "/api/v1/tasks/",
+        json={"title": "No due date, pending", "due_date": None},
+    )
+
+    await create_completed_task(client, "Completed, due in the past", past)
+    await create_completed_task(client, "Completed, no due date")
+
+    response = await client.get("/api/v1/tasks/stats")
+
+    assert response.status_code == 200
+    assert response.json() == {"total": 6, "completed": 2, "pending": 4, "overdue": 2}
