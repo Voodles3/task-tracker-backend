@@ -144,3 +144,10 @@ class TaskUpdate(BaseModel):
     due_date: AwareDatetime | None = None
     completed: bool | None = None
     list_id: int | None = None
+
+
+class TaskStats(BaseModel):
+    total: int
+    completed: int
+    pending: int
+    overdue: int

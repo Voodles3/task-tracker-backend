@@ -79,3 +79,23 @@ def get_tasks_from_response(payload: TasksResponsePayload) -> list[TaskResponseP
     assert count == len(tasks)
     assert total >= count
     return cast(list[TaskResponsePayload], tasks)
+
+
+async def create_completed_task(
+    client: AsyncClient, title: str, due_date: str | None = None
+) -> int:
+    created = await client.post(
+        "/api/v1/tasks/",
+        json={"title": title, "due_date": due_date},
+    )
+    assert created.status_code == 201
+
+    task_id: int = created.json()["id"]
+    updated = await client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"completed": True},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["completed"] is True
+
+    return task_id
